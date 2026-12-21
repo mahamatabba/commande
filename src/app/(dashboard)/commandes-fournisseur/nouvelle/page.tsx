@@ -33,7 +33,7 @@ export default async function PageNouvelleCommandeFournisseur({
     Number.isInteger(idModele) && idModele > 0
       ? await db.query.commandesFournisseur.findFirst({
           where: (c, { eq }) => eq(c.id, idModele),
-          with: { lignes: true },
+          with: { lignes: { orderBy: (l, { asc }) => asc(l.id) } },
         })
       : undefined;
   const modele = origine

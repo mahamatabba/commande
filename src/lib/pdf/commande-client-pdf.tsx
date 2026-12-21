@@ -1,18 +1,15 @@
-import { formatDate, montantEnLettres } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { MODE_REGLEMENT_LABEL, STATUT_COMMANDE_CLIENT_LABEL, libelle } from "@/lib/libelles";
 import { TON_COMMANDE_CLIENT, tonDe } from "@/lib/statut-ton";
 import {
   BadgeStatut,
   BlocTiers,
-  BlocTotaux,
   DeuxBoites,
   GabaritDocument,
-  MentionMontant,
   Rang,
   Signatures,
-  TableauLignes,
+  TableauLivraison,
   TitreBoite,
-  TotalPrincipal,
   type LignePdf,
   type VisuelsPdf,
 } from "./gabarit";
@@ -22,7 +19,6 @@ export type DonneesCommandeClient = {
   dateCommande: Date;
   statut: string;
   modeReglement: string;
-  montantTotal: number;
   client: {
     nom: string;
     prenom: string | null;
@@ -39,6 +35,12 @@ function nomAffiche(c: { nom: string; prenom: string | null; raisonSociale: stri
   return c.prenom ? `${c.nom} ${c.prenom}` : c.nom;
 }
 
+/**
+ * Bon de livraison d'une vente. Il atteste la remise de la marchandise, pas
+ * son prix : ni prix unitaire, ni montant, ni somme en toutes lettres — c'est
+ * le rôle de la facture. Seules les quantités commandées, livrées et restant
+ * à livrer y figurent.
+ */
 export function CommandeClientPdf({ commande, visuels }: { commande: DonneesCommandeClient; visuels?: VisuelsPdf }) {
   return (
     <GabaritDocument
@@ -73,17 +75,12 @@ export function CommandeClientPdf({ commande, visuels }: { commande: DonneesComm
         }
       />
 
-      <TableauLignes lignes={commande.lignes} />
+      <TableauLivraison lignes={commande.lignes} />
 
-      <BlocTotaux>
-        <TotalPrincipal label="Montant total" montant={commande.montantTotal} />
-      </BlocTotaux>
-
-      <MentionMontant>
-        Arrêté le présent bon de livraison à la somme de : {montantEnLettres(commande.montantTotal)}.
-      </MentionMontant>
-
-      <Signatures titre="Reçu par — Le Client" mention="Date, nom et signature" visuels={visuels} />
+      <Signatures
+        cosignataire={{ titre: "Reçu par — Le Client", mention: "Date, nom et signature" }}
+        visuels={visuels}
+      />
     </GabaritDocument>
   );
 }

@@ -34,7 +34,7 @@ export default async function PageNouvelleCommandeClient({
     Number.isInteger(idModele) && idModele > 0
       ? await db.query.commandesClient.findFirst({
           where: (c, { eq }) => eq(c.id, idModele),
-          with: { lignes: true },
+          with: { lignes: { orderBy: (l, { asc }) => asc(l.id) } },
         })
       : undefined;
   const modele = origine

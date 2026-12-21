@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { lireId } from "@/lib/identifiant";
 import { desc, eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db } from "@/db";
@@ -17,7 +18,9 @@ export default async function PageFournisseur({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const fournisseurId = Number(id);
+  const fournisseurId = lireId(id);
+  // Une URL malformée (« /…/abc ») donne une page 404, pas une erreur SQL.
+  if (fournisseurId === null) notFound();
   const session = await auth();
   requirePermission(session, "referentiels:read");
   const peutEcrire = can(session, "referentiels:write");

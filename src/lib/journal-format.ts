@@ -1,4 +1,4 @@
-import { formatMontant } from "@/lib/format";
+import { formatMontant, formatQuantite } from "@/lib/format";
 
 const ROLE_LABEL: Record<string, string> = {
   AGENT: "Agent",
@@ -66,6 +66,14 @@ export function formaterDetailsJournal(entite: string, details: unknown): string
     }
     const motif = texte(d.motif);
     if (motif) return `Motif : ${motif}`;
+    if (Array.isArray(d.lignes)) {
+      // Saisie de livraison : « CC-2026-0015 — Toner : 2 livré(s) ».
+      const lignes = (d.lignes as { designation?: unknown; apres?: unknown }[]).map((l) => {
+        const qte = nombre(l.apres);
+        return `${texte(l.designation) ?? "?"} : ${qte === undefined ? "non saisi" : `${formatQuantite(qte)} livré(s)`}`;
+      });
+      return [texte(d.numero), lignes.join(" ; ")].filter(Boolean).join(" — ");
+    }
     const statut = texte(d.statut);
     if (statut) return STATUT_LABEL[statut] ?? statut;
     const numero = texte(d.numero);

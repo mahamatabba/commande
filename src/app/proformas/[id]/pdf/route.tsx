@@ -21,13 +21,16 @@ export async function GET(requete: Request, { params }: { params: Promise<{ id: 
   const session = await auth();
   if (!can(session, "factures:read")) return accesRefuse();
 
-  const proforma = await db.query.proformas.findFirst({
-    where: (p, { eq }) => eq(p.id, proformaId),
-    with: { client: true, commandeClient: { with: { lignes: true } } },
-  });
+  // Le document et les visuels de signature sont lus en parallèle : un
+  // aller-retour vers la base de moins avant de composer le PDF.
+  const [proforma, visuels] = await Promise.all([
+    db.query.proformas.findFirst({
+      where: (p, { eq }) => eq(p.id, proformaId),
+      with: { client: true, commandeClient: { with: { lignes: { orderBy: (l, { asc }) => asc(l.id) } } } },
+    }),
+    lireVisuelsSignature(["cachet", "signature_commerciale"]),
+  ]);
   if (!proforma) return introuvable();
-
-  const visuels = await lireVisuelsSignature();
 
   return reponsePdf(<ProformaPdf proforma={proforma} visuels={visuels} />, {
     nomFichier: `proforma-${proforma.numero}`,

@@ -13,36 +13,34 @@
  *    C'est la cause du « aucune facture » sur une recherche du jour.
  */
 
+import { instantTchad } from "@/lib/fuseau";
+
 const FORMAT_DATE_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Début du jour demandé, ou undefined si la valeur n'est pas une date. */
 export function bornerDebut(valeur: string | undefined): Date | undefined {
-  const date = lireDate(valeur);
-  if (!date) return undefined;
-  date.setHours(0, 0, 0, 0);
-  return date;
+  const jour = lireDate(valeur);
+  return jour ? instantTchad(jour.annee, jour.mois, jour.jour) : undefined;
 }
 
 /** Fin du jour demandé (23:59:59.999), pour que « Au » inclue la journée. */
 export function bornerFin(valeur: string | undefined): Date | undefined {
-  const date = lireDate(valeur);
-  if (!date) return undefined;
-  date.setHours(23, 59, 59, 999);
-  return date;
+  const jour = lireDate(valeur);
+  return jour ? instantTchad(jour.annee, jour.mois, jour.jour, 23, 59, 59, 999) : undefined;
 }
 
-function lireDate(valeur: string | undefined): Date | undefined {
+function lireDate(valeur: string | undefined): { annee: number; mois: number; jour: number } | undefined {
   if (!valeur || !FORMAT_DATE_ISO.test(valeur)) return undefined;
-  // Découpage explicite : `new Date("2026-09-13")` serait interprété en UTC et
-  // décalerait la borne d'un jour selon le fuseau du serveur.
+  // Découpage explicite, puis lecture à l'heure du Tchad : le jour demandé
+  // est celui du calendrier de N'Djaména, quel que soit le fuseau du serveur.
   const [annee, mois, jour] = valeur.split("-").map(Number);
-  const date = new Date(annee, mois - 1, jour);
-  // `new Date(2026, 12, 45)` ne renvoie pas une erreur : il déborde sur un
+  // `Date.UTC(2026, 12, 45)` ne renvoie pas une erreur : il déborde sur un
   // autre mois. On vérifie donc que la date construite correspond bien à ce
   // qui était demandé, sinon le filtre porterait sur une période inattendue.
+  const d = new Date(Date.UTC(annee, mois - 1, jour));
   const correspond =
-    date.getFullYear() === annee && date.getMonth() === mois - 1 && date.getDate() === jour;
-  return correspond ? date : undefined;
+    d.getUTCFullYear() === annee && d.getUTCMonth() === mois - 1 && d.getUTCDate() === jour;
+  return correspond ? { annee, mois, jour } : undefined;
 }
 
 /**

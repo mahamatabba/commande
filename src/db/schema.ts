@@ -71,7 +71,7 @@ export const moyenReglementEnum = pgEnum("moyen_reglement", [
 const montant = (colName: string) =>
   numeric(colName, { precision: 14, scale: 2, mode: "number" });
 
-// Taux de TVA en pourcentage (ex. 19.5). scale 2 pour accepter les demi-points.
+// Taux de TVA en pourcentage (ex. 19.25). scale 2 pour accepter les demi-points.
 const tauxTva = (colName: string) =>
   numeric(colName, { precision: 5, scale: 2, mode: "number" });
 
@@ -138,7 +138,7 @@ export const articles = pgTable("articles", {
   designation: varchar("designation", { length: 255 }).notNull(),
   prixAchatIndicatif: montant("prix_achat_indicatif").notNull(),
   prixVente: montant("prix_vente").notNull(),
-  tauxTva: tauxTva("taux_tva").notNull().default(19.5),
+  tauxTva: tauxTva("taux_tva").notNull().default(19.25),
   actif: boolean("actif").notNull().default(true),
 });
 
@@ -242,6 +242,11 @@ export const lignesCommandeClient = pgTable(
     // des mois passés changeraient à chaque mise à jour de tarif.
     prixAchatUnitaire: montant("prix_achat_unitaire"),
     montantLigne: montant("montant_ligne").notNull(),
+    // Quantité effectivement remise au client, saisie depuis la fiche de la
+    // vente et imprimée sur le bon de livraison (colonnes « Livré » et « Non
+    // livré »). NULL tant que la livraison n'a pas été saisie : le bon laisse
+    // alors ces cases vides, à remplir à la main au moment de la remise.
+    quantiteLivree: numeric("quantite_livree", { precision: 10, scale: 2, mode: "number" }),
   },
   (table) => [
     index("idx_lcc_commande").on(table.commandeId),

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { lireId } from "@/lib/identifiant";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { can, requirePermission } from "@/lib/permissions";
@@ -37,7 +38,9 @@ export default async function PageFacture({
 }) {
   const { id } = await params;
   const { nouveau } = await searchParams;
-  const factureId = Number(id);
+  const factureId = lireId(id);
+  // Une URL malformée (« /…/abc ») donne une page 404, pas une erreur SQL.
+  if (factureId === null) notFound();
   const session = await auth();
   requirePermission(session, "factures:read");
   const peutVoirImpayes = can(session, "impayes:read");
@@ -49,7 +52,7 @@ export default async function PageFacture({
     where: (f, { eq }) => eq(f.id, factureId),
     with: {
       client: true,
-      commandeClient: { with: { lignes: true } },
+      commandeClient: { with: { lignes: { orderBy: (l, { asc }) => asc(l.id) } } },
       reglements: true,
       // Chiffrage dont cette facture est issue, quand elle vient d'une
       // conversion : sans ce lien, retrouver l'offre acceptée par le client

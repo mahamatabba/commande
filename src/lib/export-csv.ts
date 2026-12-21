@@ -6,13 +6,15 @@
  * jj/mm/aaaa. Les montants sont des nombres bruts, sans « FCFA » ni espace
  * de milliers, pour pouvoir être additionnés.
  */
+import { formatDate } from "@/lib/format";
+
 export type ColonneCsv<T> = { titre: string; valeur: (ligne: T) => string | number | Date | null | undefined };
 
 function cellule(v: string | number | Date | null | undefined): string {
   if (v === null || v === undefined) return "";
   let texte: string;
   if (v instanceof Date) {
-    texte = `${String(v.getDate()).padStart(2, "0")}/${String(v.getMonth() + 1).padStart(2, "0")}/${v.getFullYear()}`;
+    texte = formatDate(v);
   } else if (typeof v === "number") {
     texte = String(v).replace(".", ",");
   } else {

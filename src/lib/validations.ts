@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TAUX_TVA_STANDARD } from "@/lib/constants";
+import { finDeJourneeTchad } from "@/lib/fuseau";
 
 /**
  * Bornes de saisie des dates. Sans elles, une faute de frappe (2206 au lieu
@@ -7,21 +8,17 @@ import { TAUX_TVA_STANDARD } from "@/lib/constants";
  * la ligne sort de toutes les périodes consultées et devient introuvable.
  *
  * Borne basse : 2000, antérieure à toute activité saisissable.
- * Borne haute : fin du jour courant — on ne facture pas dans le futur.
+ * Borne haute : fin du jour courant à l'heure du Tchad — on ne facture pas
+ * dans le futur.
  */
 const DATE_MIN = new Date("2000-01-01T00:00:00.000Z");
 
-function finDeJournee(date: Date): Date {
-  const copie = new Date(date);
-  copie.setHours(23, 59, 59, 999);
-  return copie;
-}
 
 const dateMetier = z.coerce
   .date({ message: "Date invalide" })
   .refine((d) => d >= DATE_MIN, "Date trop ancienne (avant 2000)")
   .refine(
-    (d) => d <= finDeJournee(new Date()),
+    (d) => d <= finDeJourneeTchad(new Date()),
     "La date ne peut pas être dans le futur",
   );
 
@@ -204,6 +201,27 @@ export const correctionCommandeClientSchema = z.object({
   modeReglement: z.enum(["ESPECES", "BON_DE_COMMANDE"]),
 });
 export type CorrectionCommandeClientInput = z.infer<typeof correctionCommandeClientSchema>;
+
+/**
+ * Quantités livrées d'une vente, ligne par ligne. `null` efface la saisie
+ * (livraison pas encore faite) : le bon de livraison laisse alors les cases
+ * vides, à remplir à la main.
+ */
+export const livraisonSchema = z.object({
+  lignes: z
+    .array(
+      z.object({
+        id: z.number().int().positive(),
+        quantiteLivree: z
+          .number({ message: "Quantité livrée invalide" })
+          .min(0, "La quantité livrée ne peut pas être négative")
+          .transform((n) => Math.round(n * 100) / 100)
+          .nullable(),
+      }),
+    )
+    .min(1, "Aucune ligne à enregistrer"),
+});
+export type LivraisonInput = z.infer<typeof livraisonSchema>;
 
 export const utilisateurCreationSchema = z.object({
   email: z.string().email("Email invalide"),

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   formatDate,
   formatDateHeure,
+  formatQuantite,
   formatMontant,
   montantEnLettres,
   nombreEnLettres,
@@ -25,9 +26,22 @@ test("le FCFA n'a pas de centime : le montant est arrondi", () => {
 });
 
 test("les dates s'écrivent JJ/MM/AAAA", () => {
-  assert.equal(formatDate(new Date(2026, 8, 13)), "13/09/2026");
-  assert.equal(formatDate(new Date(2026, 0, 5)), "05/01/2026");
-  assert.equal(formatDateHeure(new Date(2026, 8, 13, 7, 5)), "13/09/2026 07:05");
+  assert.equal(formatDate(new Date(Date.UTC(2026, 8, 13, 10))), "13/09/2026");
+  assert.equal(formatDate(new Date(Date.UTC(2026, 0, 5, 10))), "05/01/2026");
+  assert.equal(formatDateHeure(new Date(Date.UTC(2026, 8, 13, 6, 5))), "13/09/2026 07:05");
+});
+
+test("les dates se lisent à l'heure de N'Djaména, pas à celle du serveur", () => {
+  // 23 h 30 UTC le 31 décembre = 00 h 30 le 1er janvier au Tchad.
+  assert.equal(formatDateHeure(new Date(Date.UTC(2026, 11, 31, 23, 30))), "01/01/2027 00:30");
+  // Une date saisie dans un champ « jour » (minuit UTC) garde son jour.
+  assert.equal(formatDate(new Date("2026-12-15")), "15/12/2026");
+});
+
+test("les quantités s'écrivent sans zéros inutiles, avec une virgule", () => {
+  assert.equal(formatQuantite(2), "2");
+  assert.equal(formatQuantite(2.5), "2,5");
+  assert.equal(formatQuantite(1.25), "1,25");
 });
 
 test("les nombres en toutes lettres suivent l'orthographe française", () => {

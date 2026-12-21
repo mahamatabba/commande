@@ -43,6 +43,13 @@
       "when": 1793722284378,
       "tag": "0005_parametres_signature",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797866342392,
+      "tag": "0006_livraisons_et_tva_article",
+      "breakpoints": true
     }
   ]
 }

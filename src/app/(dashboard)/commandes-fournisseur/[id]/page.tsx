@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { lireId } from "@/lib/identifiant";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { can, requirePermission } from "@/lib/permissions";
@@ -39,7 +40,9 @@ export default async function PageCommandeFournisseur({
 }) {
   const { id } = await params;
   const { nouveau } = await searchParams;
-  const commandeId = Number(id);
+  const commandeId = lireId(id);
+  // Une URL malformée (« /…/abc ») donne une page 404, pas une erreur SQL.
+  if (commandeId === null) notFound();
   const session = await auth();
   requirePermission(session, "commandes_fournisseur:read");
   const peutEcrire = can(session, "commandes_fournisseur:write");
@@ -48,7 +51,7 @@ export default async function PageCommandeFournisseur({
 
   const commande = await db.query.commandesFournisseur.findFirst({
     where: (c, { eq }) => eq(c.id, commandeId),
-    with: { fournisseur: true, lignes: true },
+    with: { fournisseur: true, lignes: { orderBy: (l, { asc }) => asc(l.id) } },
   });
 
   if (!commande) notFound();

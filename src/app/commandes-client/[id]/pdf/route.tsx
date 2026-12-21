@@ -21,13 +21,16 @@ export async function GET(requete: Request, { params }: { params: Promise<{ id: 
   const session = await auth();
   if (!can(session, "commandes_client:read")) return accesRefuse();
 
-  const commande = await db.query.commandesClient.findFirst({
-    where: (c, { eq }) => eq(c.id, commandeId),
-    with: { client: true, lignes: true },
-  });
+  // Le document et les visuels de signature sont lus en parallèle : un
+  // aller-retour vers la base de moins avant de composer le PDF.
+  const [commande, visuels] = await Promise.all([
+    db.query.commandesClient.findFirst({
+      where: (c, { eq }) => eq(c.id, commandeId),
+      with: { client: true, lignes: { orderBy: (l, { asc }) => asc(l.id) } },
+    }),
+    lireVisuelsSignature(["cachet"]),
+  ]);
   if (!commande) return introuvable();
-
-  const visuels = await lireVisuelsSignature();
 
   return reponsePdf(<CommandeClientPdf commande={commande} visuels={visuels} />, {
     nomFichier: `bon-livraison-${commande.numero}`,

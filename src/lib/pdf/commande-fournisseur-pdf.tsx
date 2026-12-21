@@ -74,7 +74,7 @@ export function CommandeFournisseurPdf({
         Arrêté le présent bon de commande à la somme de : {montantEnLettres(commande.montantTotal)}.
       </MentionMontant>
 
-      <Signatures titre="Le Fournisseur" mention="Signature et cachet" visuels={visuels} />
+      <Signatures cosignataire={{ titre: "Le Fournisseur", mention: "Signature et cachet" }} visuels={visuels} />
     </GabaritDocument>
   );
 }

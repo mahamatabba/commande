@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { lireId } from "@/lib/identifiant";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { can, requirePermission } from "@/lib/permissions";
-import { formatDate, formatMontant } from "@/lib/format";
+import { formatDate, formatMontant, formatQuantite } from "@/lib/format";
 import {
   MODE_REGLEMENT_LABEL,
   STATUT_COMMANDE_CLIENT_LABEL,
@@ -19,7 +20,8 @@ import { Badge, Button, Group, Paper, Stack, Table, TableTbody, TableTd, TableTh
 import { AnnulationDialog } from "@/components/shared/annulation-dialog";
 import { CorrectionModeReglementDialog } from "@/components/commandes/correction-mode-reglement-dialog";
 import { ApercuDocumentDialog } from "@/components/documents/apercu-document-dialog";
-import { annulerCommandeClient, corrigerCommandeClient, validerCommandeClient } from "../actions";
+import { annulerCommandeClient, corrigerCommandeClient, enregistrerLivraison, validerCommandeClient } from "../actions";
+import { SaisieLivraisonDialog } from "@/components/commandes/saisie-livraison-dialog";
 import { ShoppingBag } from "lucide-react";
 import { BandeauConfirmation } from "@/components/documents/bandeau-confirmation";
 import { LienRetour } from "@/components/shared/lien-retour";
@@ -40,7 +42,9 @@ export default async function PageCommandeClient({
 }) {
   const { id } = await params;
   const { nouveau } = await searchParams;
-  const commandeId = Number(id);
+  const commandeId = lireId(id);
+  // Une URL malformée (« /…/abc ») donne une page 404, pas une erreur SQL.
+  if (commandeId === null) notFound();
   const session = await auth();
   requirePermission(session, "commandes_client:read");
   const peutEcrire = can(session, "commandes_client:write");
@@ -52,7 +56,7 @@ export default async function PageCommandeClient({
     where: (c, { eq }) => eq(c.id, commandeId),
     with: {
       client: true,
-      lignes: true,
+      lignes: { orderBy: (l, { asc }) => asc(l.id) },
       proformas: { orderBy: (p, { desc }) => desc(p.dateProforma) },
     },
   });
@@ -60,6 +64,7 @@ export default async function PageCommandeClient({
   if (!commande) notFound();
 
   const proformaEnCours = commande.proformas.find((p) => p.statut === "EMISE");
+  const livraisonSaisie = commande.lignes.some((l) => l.quantiteLivree !== null);
 
   return (
     <Stack gap="xl">
@@ -104,6 +109,17 @@ export default async function PageCommandeClient({
               <Button variant="default" component={Link} href={`/commandes-client/nouvelle?depuis=${commande.id}`} leftSection={<Copy size={16} />}>
                 Dupliquer
               </Button>
+            )}
+            {peutEcrire && (commande.statut === "VALIDEE" || commande.statut === "FACTUREE") && (
+              <SaisieLivraisonDialog
+                action={enregistrerLivraison.bind(null, commande.id)}
+                lignes={commande.lignes.map((l) => ({
+                  id: l.id,
+                  designation: l.designation,
+                  quantite: l.quantite,
+                  quantiteLivree: l.quantiteLivree,
+                }))}
+              />
             )}
             {peutEcrire && commande.statut === "BROUILLON" && (
               <form action={validerCommandeClient.bind(null, commande.id)}>
@@ -168,6 +184,7 @@ export default async function PageCommandeClient({
             <TableTr>
               <TableTh>Désignation</TableTh>
               <TableTh style={{ textAlign: "right" }}>Qté</TableTh>
+              {livraisonSaisie && <TableTh style={{ textAlign: "right" }}>Livré</TableTh>}
               <TableTh style={{ textAlign: "right" }}>Prix unitaire</TableTh>
               <TableTh style={{ textAlign: "right" }}>Montant</TableTh>
             </TableTr>
@@ -176,7 +193,16 @@ export default async function PageCommandeClient({
             {commande.lignes.map((l) => (
               <TableTr key={l.id}>
                 <TableTd>{l.designation}</TableTd>
-                <TableTd className="font-mono tabular-nums" style={{ textAlign: "right" }}>{l.quantite}</TableTd>
+                <TableTd className="font-mono tabular-nums" style={{ textAlign: "right" }}>{formatQuantite(l.quantite)}</TableTd>
+                {livraisonSaisie && (
+                  <TableTd
+                    className="font-mono tabular-nums"
+                    style={{ textAlign: "right" }}
+                    c={l.quantiteLivree !== null && l.quantiteLivree < l.quantite ? "orange.8" : undefined}
+                  >
+                    {l.quantiteLivree === null ? "—" : formatQuantite(l.quantiteLivree)}
+                  </TableTd>
+                )}
                 <TableTd className="font-mono tabular-nums" style={{ textAlign: "right" }}>
                   {formatMontant(l.prixUnitaire)}
                 </TableTd>

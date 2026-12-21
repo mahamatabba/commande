@@ -22,6 +22,7 @@ export type ActionJournal =
   | "reglement"
   | "conversion"
   | "suppression"
+  | "livraison"
   | "connexion";
 
 /**

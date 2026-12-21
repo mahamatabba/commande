@@ -1,6 +1,6 @@
 "use server";
 
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -12,6 +12,7 @@ import {
   commandeClientSchema,
   annulationSchema,
   correctionCommandeClientSchema,
+  livraisonSchema,
 } from "@/lib/validations";
 import { tracerActivite } from "@/lib/journal";
 import { genererNumero } from "@/lib/numerotation";
@@ -265,6 +266,99 @@ export async function corrigerCommandeClient(
   }
 
   revalidatePath("/commandes-client");
+  revalidatePath(`/commandes-client/${id}`);
+  return { error: null, success: true };
+}
+
+/**
+ * Enregistre les quantités remises au client, ligne par ligne. Elles
+ * s'impriment sur le bon de livraison (colonnes « Livré » et « Non livré »).
+ *
+ * Possible sur une vente validée ou déjà facturée — la livraison peut
+ * précéder ou suivre la facture —, jamais sur un brouillon (ses lignes
+ * peuvent encore changer) ni sur une vente annulée.
+ */
+export async function enregistrerLivraison(
+  id: number,
+  _prevState: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const session = await auth();
+  requirePermission(session, "commandes_client:write");
+
+  let lignesBrutes: unknown;
+  try {
+    lignesBrutes = JSON.parse(String(formData.get("lignes") ?? "[]"));
+  } catch {
+    return { error: "Lignes invalides.", success: false };
+  }
+  const parsed = livraisonSchema.safeParse({ lignes: lignesBrutes });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0].message, success: false };
+  }
+
+  try {
+    await db.transaction(async (tx) => {
+      const [commande] = await tx
+        .select({ statut: commandesClient.statut, numero: commandesClient.numero })
+        .from(commandesClient)
+        .where(eq(commandesClient.id, id))
+        .limit(1)
+        .for("update");
+      if (!commande) throw new ErreurMetier("Commande introuvable.");
+      if (commande.statut !== "VALIDEE" && commande.statut !== "FACTUREE") {
+        throw new ErreurMetier(
+          commande.statut === "ANNULEE"
+            ? "Cette vente est annulée : aucune livraison ne peut être saisie."
+            : "Validez la vente avant de saisir sa livraison.",
+        );
+      }
+
+      const existantes = await tx
+        .select({
+          id: lignesCommandeClient.id,
+          designation: lignesCommandeClient.designation,
+          quantite: lignesCommandeClient.quantite,
+          quantiteLivree: lignesCommandeClient.quantiteLivree,
+        })
+        .from(lignesCommandeClient)
+        .where(eq(lignesCommandeClient.commandeId, id));
+      const parId = new Map(existantes.map((l) => [l.id, l]));
+
+      const modifiees: { designation: string; avant: number | null; apres: number | null }[] = [];
+      for (const saisie of parsed.data.lignes) {
+        const ligne = parId.get(saisie.id);
+        // Une ligne d'une autre vente, ou supprimée entre-temps.
+        if (!ligne) throw new ErreurMetier("Une ligne de la livraison n'appartient pas à cette vente.");
+        if (saisie.quantiteLivree !== null && saisie.quantiteLivree > ligne.quantite) {
+          throw new ErreurMetier(
+            `« ${ligne.designation} » : on ne peut pas livrer plus que la quantité commandée (${ligne.quantite}).`,
+          );
+        }
+        if (saisie.quantiteLivree === ligne.quantiteLivree) continue;
+        await tx
+          .update(lignesCommandeClient)
+          .set({ quantiteLivree: saisie.quantiteLivree })
+          .where(and(eq(lignesCommandeClient.id, saisie.id), eq(lignesCommandeClient.commandeId, id)));
+        modifiees.push({ designation: ligne.designation, avant: ligne.quantiteLivree, apres: saisie.quantiteLivree });
+      }
+
+      if (modifiees.length === 0) return;
+      await tracerActivite(tx, {
+        userId: Number(session.user.id),
+        action: "livraison",
+        entite: "commande_client",
+        entiteId: id,
+        details: { numero: commande.numero, lignes: modifiees },
+      });
+    });
+  } catch (e) {
+    if (e instanceof ErreurMetier) return { error: e.message, success: false };
+    const message = messageErreurBase(e);
+    if (message) return { error: message, success: false };
+    throw e;
+  }
+
   revalidatePath(`/commandes-client/${id}`);
   return { error: null, success: true };
 }

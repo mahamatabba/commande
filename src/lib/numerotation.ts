@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Transaction } from "@/db";
 import { compteursNumerotation } from "@/db/schema";
+import { partiesTchad } from "@/lib/fuseau";
 
 export type PrefixeNumero = "CF" | "CC" | "FAC" | "PRO";
 
@@ -20,7 +21,9 @@ export async function genererNumero(
   tx: Transaction,
   prefixe: PrefixeNumero,
 ): Promise<string> {
-  const annee = new Date().getFullYear();
+  // Année du calendrier tchadien : le serveur est en UTC, et une pièce émise
+  // le 1er janvier à 00 h 30 ne doit pas prendre un numéro de l'année passée.
+  const { annee } = partiesTchad(new Date());
   const cle = `${prefixe}-${annee}`;
 
   const [ligne] = await tx

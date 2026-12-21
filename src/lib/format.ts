@@ -1,3 +1,5 @@
+import { partiesTchad } from "@/lib/fuseau";
+
 /**
  * Formate un montant en FCFA sans décimale : "1 250 000 FCFA".
  * Implémentation manuelle du groupement par milliers (espace) pour ne pas
@@ -14,21 +16,30 @@ export function formatMontant(montant: number): string {
   return `${negatif ? "-" : ""}${groupes.join(" ")} FCFA`;
 }
 
-/** Formate une date au format JJ/MM/AAAA. */
-export function formatDate(date: Date | string): string {
-  const d = typeof date === "string" ? new Date(date) : date;
-  const jour = String(d.getDate()).padStart(2, "0");
-  const mois = String(d.getMonth() + 1).padStart(2, "0");
-  const annee = d.getFullYear();
-  return `${jour}/${mois}/${annee}`;
+/**
+ * Formate une quantité : « 2 », « 2,5 ». Les quantités sont stockées avec deux
+ * décimales ; un entier ne doit pas s'afficher « 2.00 », ni une décimale avec
+ * un point sur un document en français.
+ */
+export function formatQuantite(quantite: number): string {
+  const arrondie = Math.round(quantite * 100) / 100;
+  return String(arrondie).replace(".", ",");
 }
 
-/** Formate une date + heure au format JJ/MM/AAAA HH:MM. */
+const deux = (n: number) => String(n).padStart(2, "0");
+
+/** Formate une date au format JJ/MM/AAAA, à l'heure du Tchad. */
+export function formatDate(date: Date | string): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  const { annee, mois, jour } = partiesTchad(d);
+  return `${deux(jour)}/${deux(mois)}/${annee}`;
+}
+
+/** Formate une date + heure au format JJ/MM/AAAA HH:MM, à l'heure du Tchad. */
 export function formatDateHeure(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;
-  const heure = String(d.getHours()).padStart(2, "0");
-  const minute = String(d.getMinutes()).padStart(2, "0");
-  return `${formatDate(d)} ${heure}:${minute}`;
+  const { heure, minute } = partiesTchad(d);
+  return `${formatDate(d)} ${deux(heure)}:${deux(minute)}`;
 }
 
 const UNITES = [

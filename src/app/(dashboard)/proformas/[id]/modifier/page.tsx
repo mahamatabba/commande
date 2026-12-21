@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { lireId } from "@/lib/identifiant";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { requirePermission } from "@/lib/permissions";
@@ -21,12 +22,13 @@ export default async function PageModifierProforma({ params }: { params: Promise
   requirePermission(session, "factures:emettre");
 
   const { id } = await params;
-  const proformaId = Number(id);
-  if (!Number.isInteger(proformaId) || proformaId <= 0) notFound();
+  const proformaId = lireId(id);
+  // Une URL malformée (« /…/abc ») donne une page 404, pas une erreur SQL.
+  if (proformaId === null) notFound();
 
   const proforma = await db.query.proformas.findFirst({
     where: (p, { eq }) => eq(p.id, proformaId),
-    with: { client: true, commandeClient: { with: { lignes: true } } },
+    with: { client: true, commandeClient: { with: { lignes: { orderBy: (l, { asc }) => asc(l.id) } } } },
   });
   if (!proforma) notFound();
 

@@ -1,6 +1,6 @@
 import { Document, Page, StyleSheet, Text, View, Image as ImagePdf } from "@react-pdf/renderer";
 import { AEI_INFO } from "@/lib/constants";
-import { formatMontant } from "@/lib/format";
+import { formatMontant, formatQuantite } from "@/lib/format";
 import type { TonStatut } from "@/lib/statut-ton";
 import { LOGO_AEI, LOGO_HP } from "./logos";
 
@@ -302,6 +302,8 @@ export type LignePdf = {
   quantite: number;
   prixUnitaire: number;
   montantLigne: number;
+  /** Quantité remise au client (bon de livraison) ; null si non saisie. */
+  quantiteLivree?: number | null;
 };
 
 /**
@@ -586,11 +588,61 @@ export function TableauLignes({
         >
           <Text style={styles.colNumero}>{i + 1}</Text>
           <Text style={{ flex: 1, paddingRight: 8 }}>{ligne.designation}</Text>
-          <Text style={styles.colQuantite}>{ligne.quantite}</Text>
+          <Text style={styles.colQuantite}>{formatQuantite(ligne.quantite)}</Text>
           <Text style={styles.colPrix}>{formatMontant(ligne.prixUnitaire)}</Text>
           <Text style={[styles.colMontant, { fontFamily: "Helvetica-Bold" }]}>{formatMontant(ligne.montantLigne)}</Text>
         </View>
       ))}
+      <View
+        style={{ borderTopWidth: 1.5, borderTopColor: COULEURS.navy, borderTopStyle: "solid", marginTop: -1 }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Tableau d'un bon de livraison : quantités seulement, aucun prix — le bon
+ * accompagne la marchandise et passe entre les mains du livreur et du
+ * magasinier du client.
+ *
+ * Tant que la livraison n'a pas été saisie dans l'application, les colonnes
+ * « Livré » et « Non livré » restent vides, assez hautes pour être remplies à
+ * la main au moment de la remise.
+ */
+export function TableauLivraison({ lignes }: { lignes: LignePdf[] }) {
+  const colonne = { width: 74, textAlign: "right" as const };
+  return (
+    <View style={{ marginBottom: 12 }}>
+      <View style={styles.tableauEntete} fixed>
+        <Text style={[styles.tableauCellule, styles.colNumero, { color: "#C7D2DE" }]}>N°</Text>
+        <Text style={[styles.tableauCellule, { flex: 1 }]}>DÉSIGNATION</Text>
+        <Text style={[styles.tableauCellule, colonne]}>QTÉ COMMANDÉE</Text>
+        <Text style={[styles.tableauCellule, colonne]}>LIVRÉ</Text>
+        <Text style={[styles.tableauCellule, colonne]}>NON LIVRÉ</Text>
+      </View>
+      {lignes.map((ligne, i) => {
+        const livree = ligne.quantiteLivree ?? null;
+        const nonLivree = livree === null ? null : Math.max(0, ligne.quantite - livree);
+        return (
+          <View
+            key={ligne.id}
+            style={[
+              styles.tableauLigne,
+              i % 2 === 1 ? styles.tableauLigneAlternee : {},
+              livree === null ? { minHeight: 26 } : {},
+            ]}
+            wrap={false}
+          >
+            <Text style={styles.colNumero}>{i + 1}</Text>
+            <Text style={{ flex: 1, paddingRight: 8 }}>{ligne.designation}</Text>
+            <Text style={[colonne, { fontFamily: "Helvetica-Bold" }]}>{formatQuantite(ligne.quantite)}</Text>
+            <Text style={colonne}>{livree === null ? "" : formatQuantite(livree)}</Text>
+            <Text style={[colonne, nonLivree ? { fontFamily: "Helvetica-Bold", color: "#8A5300" } : {}]}>
+              {nonLivree === null ? "" : formatQuantite(nonLivree)}
+            </Text>
+          </View>
+        );
+      })}
       <View
         style={{ borderTopWidth: 1.5, borderTopColor: COULEURS.navy, borderTopStyle: "solid", marginTop: -1 }}
       />
@@ -764,48 +816,91 @@ export function Avertissement({ ton, children }: { ton: TonStatut; children: Rea
   );
 }
 
-/** Cachet signé importé dans les Paramètres. */
-export type VisuelsPdf = { cachet: string | null };
+/** Cachet et signatures importés dans les Paramètres. */
+export type VisuelsPdf = {
+  cachet: string | null;
+  signature_commerciale?: string | null;
+  signature_comptabilite?: string | null;
+};
+
+/** Service d'AEI qui signe le document. */
+export type ServiceSignataire = "commerciale" | "comptabilite";
+
+const SERVICES: Record<ServiceSignataire, { libelle: string; cle: "signature_commerciale" | "signature_comptabilite" }> = {
+  commerciale: { libelle: "Direction commerciale", cle: "signature_commerciale" },
+  comptabilite: { libelle: "Comptabilité", cle: "signature_comptabilite" },
+};
+
+const HAUTEUR_VISUELS = 84;
 
 /**
- * Blocs de signature. Le côté droit est toujours AEI ; seul le cosignataire
- * change. L'espace au-dessus du trait doit rester suffisant pour une
- * signature manuscrite.
+ * Blocs de signature. Le bloc AEI est toujours à droite ; le bloc du
+ * cosignataire (client, fournisseur), à gauche, est facultatif : une
+ * proforma, par exemple, n'est signée que par AEI.
  *
- * Quand un cachet signé a été importé (Paramètres), il est incrusté dans la
- * zone AEI, au-dessus du trait ; sinon la zone reste vide pour un cachet et
- * une signature à la main.
+ * Le bloc AEI nomme le service signataire (Direction commerciale pour une
+ * proforma, Comptabilité pour une facture) et y incruste, s'ils ont été
+ * importés dans les Paramètres, le cachet de l'entreprise et la signature de
+ * ce service — la signature posée en travers du cachet, comme à la main. Sans
+ * image, la zone reste vide pour un cachet et une signature manuscrits.
  */
 export function Signatures({
-  titre,
-  mention = "Signature",
+  cosignataire,
+  service,
   visuels,
 }: {
-  titre: string;
-  mention?: string;
+  cosignataire?: { titre: string; mention?: string };
+  service?: ServiceSignataire;
   visuels?: VisuelsPdf;
 }) {
   const cachet = visuels?.cachet ?? null;
+  const infosService = service ? SERVICES[service] : null;
+  const signature = infosService ? (visuels?.[infosService.cle] ?? null) : null;
+  const avecVisuel = Boolean(cachet || signature);
+  const hauteurZone = avecVisuel ? HAUTEUR_VISUELS : 46;
+
   return (
     <View style={styles.signatures} wrap={false}>
-      <View style={[styles.signature, { marginRight: 16 }]}>
-        <Text style={{ fontSize: 7.5, fontFamily: "Helvetica-Bold", color: COULEURS.navy, letterSpacing: 0.4 }}>
-          {titre.toUpperCase()}
-        </Text>
-        <View style={{ height: cachet ? 84 : 46 }} />
-        <Text style={styles.signatureTrait}>{mention}</Text>
-      </View>
+      {cosignataire ? (
+        <View style={[styles.signature, { marginRight: 16 }]}>
+          <Text style={{ fontSize: 7.5, fontFamily: "Helvetica-Bold", color: COULEURS.navy, letterSpacing: 0.4 }}>
+            {cosignataire.titre.toUpperCase()}
+          </Text>
+          {/* Même hauteur que le bloc AEI : les deux traits restent alignés. */}
+          <View style={{ height: hauteurZone + (infosService ? 11 : 0) }} />
+          <Text style={styles.signatureTrait}>{cosignataire.mention ?? "Signature"}</Text>
+        </View>
+      ) : (
+        // Garde le bloc AEI sur la moitié droite de la feuille, à sa place
+        // habituelle, plutôt que de l'étirer sur toute la largeur.
+        <View style={{ flex: 1, marginRight: 16 }} />
+      )}
       <View style={styles.signature}>
         <Text style={{ fontSize: 7.5, fontFamily: "Helvetica-Bold", color: COULEURS.navy, letterSpacing: 0.4 }}>
           POUR {AEI_INFO.nom}
         </Text>
-        {cachet ? (
-          <View style={{ height: 84, alignItems: "center", justifyContent: "center" }}>
-            <ImagePdf src={cachet} style={{ maxHeight: 80, maxWidth: 200, objectFit: "contain" }} />
-          </View>
-        ) : (
-          <View style={{ height: 46 }} />
-        )}
+        {infosService ? (
+          <Text style={{ fontSize: 8, fontFamily: "Helvetica-Bold", color: COULEURS.gris, marginTop: 3 }}>
+            {infosService.libelle}
+          </Text>
+        ) : null}
+        <View style={{ height: hauteurZone, flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
+          {cachet ? (
+            <ImagePdf src={cachet} style={{ maxHeight: HAUTEUR_VISUELS - 4, maxWidth: 130, objectFit: "contain" }} />
+          ) : null}
+          {signature ? (
+            <ImagePdf
+              src={signature}
+              style={{
+                maxHeight: HAUTEUR_VISUELS - 20,
+                maxWidth: 150,
+                objectFit: "contain",
+                // Chevauche le cachet : la signature est posée par-dessus.
+                marginLeft: cachet ? -55 : 0,
+              }}
+            />
+          ) : null}
+        </View>
         <Text style={styles.signatureTrait}>Signature et cachet</Text>
       </View>
     </View>

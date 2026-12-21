@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { lireId } from "@/lib/identifiant";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { can, requirePermission } from "@/lib/permissions";
@@ -37,7 +38,9 @@ export default async function PageProforma({
 }) {
   const { id } = await params;
   const { nouveau, modifiee } = await searchParams;
-  const proformaId = Number(id);
+  const proformaId = lireId(id);
+  // Une URL malformée (« /…/abc ») donne une page 404, pas une erreur SQL.
+  if (proformaId === null) notFound();
   const session = await auth();
   requirePermission(session, "factures:read");
   const peutConvertir = can(session, "factures:emettre");
@@ -49,7 +52,7 @@ export default async function PageProforma({
     where: (p, { eq }) => eq(p.id, proformaId),
     with: {
       client: true,
-      commandeClient: { with: { lignes: true } },
+      commandeClient: { with: { lignes: { orderBy: (l, { asc }) => asc(l.id) } } },
       facture: true,
     },
   });

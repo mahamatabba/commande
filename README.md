@@ -64,9 +64,28 @@ facultatifs.)
 - Le « bon de commande » est réservé aux achats ; côté ventes, le document
   imprimé est un bon de livraison et le mode de règlement « À crédit ».
 
-Migration `0005_parametres_signature` : table `parametres`, qui conserve la
-cachet signé importé depuis la page **Paramètres** (réservée à
-l'administrateur) et imprimés dans la zone de signature AEI de tous les PDF.
+Migration `0005_parametres_signature` : table `parametres`, qui conserve le
+cachet importé depuis la page **Paramètres** (réservée à l'administrateur) et
+imprimé dans la zone de signature AEI de tous les PDF.
+
+### Mise à jour de décembre 2026
+
+Appliquer la migration `0006_livraisons_et_tva_article` (`npm run db:migrate`) :
+elle ajoute la quantité livrée aux lignes de vente et passe le taux de TVA
+par défaut des nouveaux articles à 19,25 %.
+
+- **Signatures par service** : la page Paramètres accepte le cachet de
+  l'entreprise et deux signatures — Direction commerciale (imprimée sur les
+  proformas) et Comptabilité (imprimée sur les factures). La signature est
+  posée par-dessus le cachet.
+- **Proforma** : la zone « Bon pour accord — Le client » est supprimée ;
+  seule AEI (Direction commerciale) signe l'offre.
+- **Bon de livraison** : plus aucun prix ni montant ; colonnes « Qté
+  commandée », « Livré », « Non livré ». Les quantités livrées se saisissent
+  depuis la fiche de la vente (« Saisir la livraison ») ; tant qu'elles ne le
+  sont pas, les cases restent vides pour être remplies à la main.
+- Dates des documents, numérotation annuelle et filtres de période calculés
+  à l'heure de N'Djaména (UTC+1) et non plus à celle du serveur (UTC).
 
 ### Avant une mise en production
 

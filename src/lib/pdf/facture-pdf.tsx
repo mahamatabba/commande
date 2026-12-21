@@ -113,7 +113,7 @@ export function FacturePdf({ facture, visuels }: { facture: DonneesFacture; visu
         Arrêtée la présente facture à la somme de : {montantEnLettres(montantTTC)}.
       </MentionMontant>
 
-      <Signatures titre="Le Client" visuels={visuels} />
+      <Signatures cosignataire={{ titre: "Le Client" }} service="comptabilite" visuels={visuels} />
     </GabaritDocument>
   );
 }

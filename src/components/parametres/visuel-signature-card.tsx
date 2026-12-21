@@ -6,11 +6,12 @@ import { notifications } from "@mantine/notifications";
 import { Button, Card, Group, Stack, Text } from "@mantine/core";
 import { enregistrerVisuel, supprimerVisuel } from "@/app/(dashboard)/parametres/actions";
 import type { EtatFormulaire } from "@/lib/action-state";
+import type { CleVisuel } from "@/lib/parametres";
 
 const TAILLE_MAX = 600 * 1024;
 
 /**
- * Import du cachet signé : le fichier est lu dans le
+ * Import du cachet ou d'une signature de service : le fichier est lu dans le
  * navigateur, prévisualisé sur fond blanc — comme sur le papier — puis envoyé
  * au serveur sous forme de data URI.
  */
@@ -20,7 +21,7 @@ export function VisuelSignatureCard({
   description,
   imageActuelle,
 }: {
-  cle: "cachet";
+  cle: CleVisuel;
   titre: string;
   description: string;
   imageActuelle: string | null;
@@ -35,12 +36,12 @@ export function VisuelSignatureCard({
   useEffect(() => {
     if (etatEnvoi.success) {
       setApercu(null);
-      notifications.show({ message: `${titre} enregistré`, color: "green" });
+      notifications.show({ message: `${titre} : image enregistrée`, color: "green" });
     }
   }, [etatEnvoi, titre]);
 
   useEffect(() => {
-    if (etatRetrait.success) notifications.show({ message: `${titre} retiré`, color: "green" });
+    if (etatRetrait.success) notifications.show({ message: `${titre} : image retirée`, color: "green" });
   }, [etatRetrait, titre]);
 
   function choisirFichier(e: React.ChangeEvent<HTMLInputElement>) {

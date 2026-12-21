@@ -126,7 +126,9 @@ export function ProformaPdf({ proforma, visuels }: { proforma: DonneesProforma; 
         jusqu&apos;au {formatDate(proforma.dateValidite)}.
       </Avertissement>
 
-      <Signatures titre="Bon pour accord — Le Client" mention="Date et signature" visuels={visuels} />
+      {/* Une proforma est une offre : seule AEI la signe, par sa Direction
+          commerciale. Pas de zone « Bon pour accord » pour le client. */}
+      <Signatures service="commerciale" visuels={visuels} />
     </GabaritDocument>
   );
 }

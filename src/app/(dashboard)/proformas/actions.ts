@@ -387,11 +387,23 @@ export async function modifierProforma(
       // Prix d'achat des lignes existantes : conservés pour un article déjà
       // présent, afin que la marge ne bouge pas du seul fait d'une retouche.
       const anciennes = await tx
-        .select({ articleId: lignesCommandeClient.articleId, prixAchatUnitaire: lignesCommandeClient.prixAchatUnitaire })
+        .select({
+          articleId: lignesCommandeClient.articleId,
+          prixAchatUnitaire: lignesCommandeClient.prixAchatUnitaire,
+          quantiteLivree: lignesCommandeClient.quantiteLivree,
+        })
         .from(lignesCommandeClient)
         .where(eq(lignesCommandeClient.commandeId, commande.id));
       const prixAchatConnu = new Map(
         anciennes.filter((l) => l.articleId != null).map((l) => [l.articleId!, l.prixAchatUnitaire]),
+      );
+
+      // Une livraison déjà saisie survit à la réécriture des lignes : elle
+      // suit l'article, plafonnée à la nouvelle quantité commandée.
+      const livreConnu = new Map(
+        anciennes
+          .filter((l) => l.articleId != null && l.quantiteLivree != null)
+          .map((l) => [l.articleId!, l.quantiteLivree!]),
       );
 
       const montantHt = lignes.reduce((s, l) => s + Math.round(l.quantite * l.prixUnitaire), 0);
@@ -408,6 +420,10 @@ export async function modifierProforma(
           prixAchatUnitaire: l.articleId
             ? (prixAchatConnu.get(l.articleId) ?? parId.get(l.articleId)?.prixAchatIndicatif ?? null)
             : null,
+          quantiteLivree:
+            l.articleId != null && livreConnu.has(l.articleId)
+              ? Math.min(livreConnu.get(l.articleId)!, l.quantite)
+              : null,
         })),
       );
       await tx.update(commandesClient).set({ montantTotal: montantHt }).where(eq(commandesClient.id, commande.id));

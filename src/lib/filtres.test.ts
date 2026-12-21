@@ -8,33 +8,25 @@ import {
   lireStatut,
 } from "./filtres";
 
-test("la borne « Du » commence au premier instant du jour demandé", () => {
+test("la borne « Du » commence à minuit, heure du Tchad, le jour demandé", () => {
   const debut = bornerDebut("2026-09-13");
   assert.ok(debut);
-  assert.equal(debut.getFullYear(), 2026);
-  assert.equal(debut.getMonth(), 8);
-  assert.equal(debut.getDate(), 13);
-  assert.equal(debut.getHours(), 0);
-  assert.equal(debut.getMinutes(), 0);
+  // Minuit à N'Djaména (UTC+1) = 23 h UTC la veille.
+  assert.equal(debut.toISOString(), "2026-09-12T23:00:00.000Z");
 });
 
 test("la borne « Au » couvre la journée entière, sinon les documents du jour disparaissent", () => {
   const fin = bornerFin("2026-09-13");
   assert.ok(fin);
-  assert.equal(fin.getDate(), 13);
-  assert.equal(fin.getHours(), 23);
-  assert.equal(fin.getMinutes(), 59);
-  assert.equal(fin.getSeconds(), 59);
-  assert.equal(fin.getMilliseconds(), 999);
+  assert.equal(fin.toISOString(), "2026-09-13T22:59:59.999Z");
 });
 
-test("une date est lue dans le fuseau local, pas en UTC", () => {
-  // `new Date("2026-01-01")` vaut minuit UTC : à l'ouest de Greenwich il
-  // retombe au 31 décembre. Le découpage explicite évite ce décalage.
+test("un document saisi au jour J (minuit UTC) tombe bien dans le filtre du jour J", () => {
+  const saisie = new Date("2026-01-01");
   const debut = bornerDebut("2026-01-01");
-  assert.ok(debut);
-  assert.equal(debut.getDate(), 1);
-  assert.equal(debut.getMonth(), 0);
+  const fin = bornerFin("2026-01-01");
+  assert.ok(debut && fin);
+  assert.ok(saisie >= debut && saisie <= fin);
 });
 
 test("une valeur qui n'est pas une date est ignorée, pas transmise à la base", () => {

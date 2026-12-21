@@ -8,7 +8,7 @@ import { db } from "@/db";
 import { parametres } from "@/db/schema";
 import { requirePermission } from "@/lib/permissions";
 import { tracerActivite } from "@/lib/journal";
-import { CLES_VISUELS, DATA_URI_IMAGE, TAILLE_MAX_VISUEL_OCTETS } from "@/lib/parametres";
+import { CLES_VISUELS, DATA_URI_IMAGE, LIBELLES_VISUELS, TAILLE_MAX_VISUEL_OCTETS } from "@/lib/parametres";
 import type { EtatFormulaire } from "@/lib/action-state";
 
 // Un data URI base64 pèse environ 4/3 du fichier d'origine.
@@ -22,11 +22,10 @@ const visuelSchema = z.object({
     .regex(DATA_URI_IMAGE, "Format non pris en charge : utilisez une image PNG ou JPEG."),
 });
 
-const LIBELLE = { cachet: "cachet signé" } as const;
-
 /**
- * Enregistre (ou remplace) le cachet signé imprimé dans la zone de signature
- * AEI de tous les documents. Réservé à l'administrateur.
+ * Enregistre (ou remplace) le cachet ou l'une des signatures de service
+ * imprimés dans la zone de signature AEI des documents. Réservé à
+ * l'administrateur.
  */
 export async function enregistrerVisuel(
   _prevState: EtatFormulaire,
@@ -48,7 +47,7 @@ export async function enregistrerVisuel(
     userId: Number(session.user.id),
     action: "modification",
     entite: "parametres",
-    details: { parametre: LIBELLE[cle], operation: "import" },
+    details: { parametre: LIBELLES_VISUELS[cle], operation: "import" },
   });
 
   revalidatePath("/parametres");
@@ -72,7 +71,7 @@ export async function supprimerVisuel(
     userId: Number(session.user.id),
     action: "suppression",
     entite: "parametres",
-    details: { parametre: LIBELLE[cle], operation: "retrait" },
+    details: { parametre: LIBELLES_VISUELS[cle], operation: "retrait" },
   });
 
   revalidatePath("/parametres");

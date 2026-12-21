@@ -23,13 +23,16 @@ export async function GET(requete: Request, { params }: { params: Promise<{ id: 
   const session = await auth();
   if (!can(session, "factures:read")) return accesRefuse();
 
-  const facture = await db.query.factures.findFirst({
-    where: (f, { eq }) => eq(f.id, factureId),
-    with: { client: true, commandeClient: { with: { lignes: true } } },
-  });
+  // Le document et les visuels de signature sont lus en parallèle : un
+  // aller-retour vers la base de moins avant de composer le PDF.
+  const [facture, visuels] = await Promise.all([
+    db.query.factures.findFirst({
+      where: (f, { eq }) => eq(f.id, factureId),
+      with: { client: true, commandeClient: { with: { lignes: { orderBy: (l, { asc }) => asc(l.id) } } } },
+    }),
+    lireVisuelsSignature(["cachet", "signature_comptabilite"]),
+  ]);
   if (!facture) return introuvable();
-
-  const visuels = await lireVisuelsSignature();
 
   return reponsePdf(<FacturePdf facture={facture} visuels={visuels} />, {
     nomFichier: `facture-${facture.numero}`,
