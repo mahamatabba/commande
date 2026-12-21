@@ -76,8 +76,9 @@ par défaut des nouveaux articles à 19,25 %.
 
 - **Signatures par service** : la page Paramètres accepte le cachet de
   l'entreprise et deux signatures — Direction commerciale (imprimée sur les
-  proformas) et Comptabilité (imprimée sur les factures). La signature est
-  posée par-dessus le cachet.
+  proformas) et Comptabilité (imprimée sur les factures). La zone de
+  signature AEI porte le nom du service (« DIRECTION COMMERCIALE »,
+  « COMPTABILITÉ ») au lieu de « Pour ABDELDJELIL ETUDE INFORMATIQUE ».
 - **Proforma** : la zone « Bon pour accord — Le client » est supprimée ;
   seule AEI (Direction commerciale) signe l'offre.
 - **Bon de livraison** : plus aucun prix ni montant ; colonnes « Qté

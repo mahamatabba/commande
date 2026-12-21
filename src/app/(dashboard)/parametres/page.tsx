@@ -22,10 +22,9 @@ export default async function PageParametres() {
       />
 
       <Alert color="brand" variant="light">
-        Chaque document est signé par le service qui l&apos;émet, dans la zone «&nbsp;Pour
-        ABDELDJELIL ETUDE INFORMATIQUE&nbsp;» : les factures proforma par la{" "}
-        <strong>Direction commerciale</strong>, les factures définitives par la{" "}
-        <strong>Comptabilité</strong>. Le cachet de l&apos;entreprise est apposé sur tous les
+        Chaque document est signé par le service qui l&apos;émet : la zone de signature
+        s&apos;intitule <strong>Direction commerciale</strong> sur les factures proforma et{" "}
+        <strong>Comptabilité</strong> sur les factures définitives. Le cachet de l&apos;entreprise est apposé sur tous les
         documents, la signature du service par-dessus. Pour un rendu net, utilisez des PNG à fond
         transparent, recadrés au plus près du tracé.
       </Alert>

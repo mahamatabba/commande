@@ -838,8 +838,9 @@ const HAUTEUR_VISUELS = 84;
  * cosignataire (client, fournisseur), à gauche, est facultatif : une
  * proforma, par exemple, n'est signée que par AEI.
  *
- * Le bloc AEI nomme le service signataire (Direction commerciale pour une
- * proforma, Comptabilité pour une facture) et y incruste, s'ils ont été
+ * Le bloc AEI est intitulé du nom du service signataire (Direction
+ * commerciale pour une proforma, Comptabilité pour une facture) — à défaut,
+ * « Pour ABDELDJELIL ETUDE INFORMATIQUE » — et y incruste, s'ils ont été
  * importés dans les Paramètres, le cachet de l'entreprise et la signature de
  * ce service — la signature posée en travers du cachet, comme à la main. Sans
  * image, la zone reste vide pour un cachet et une signature manuscrits.
@@ -867,7 +868,7 @@ export function Signatures({
             {cosignataire.titre.toUpperCase()}
           </Text>
           {/* Même hauteur que le bloc AEI : les deux traits restent alignés. */}
-          <View style={{ height: hauteurZone + (infosService ? 11 : 0) }} />
+          <View style={{ height: hauteurZone }} />
           <Text style={styles.signatureTrait}>{cosignataire.mention ?? "Signature"}</Text>
         </View>
       ) : (
@@ -876,14 +877,12 @@ export function Signatures({
         <View style={{ flex: 1, marginRight: 16 }} />
       )}
       <View style={styles.signature}>
+        {/* Le service signataire remplace la mention « Pour AEI » : la
+            proforma est signée « Direction commerciale », la facture
+            « Comptabilité ». Les autres documents gardent « Pour AEI ». */}
         <Text style={{ fontSize: 7.5, fontFamily: "Helvetica-Bold", color: COULEURS.navy, letterSpacing: 0.4 }}>
-          POUR {AEI_INFO.nom}
+          {infosService ? infosService.libelle.toUpperCase() : `POUR ${AEI_INFO.nom}`}
         </Text>
-        {infosService ? (
-          <Text style={{ fontSize: 8, fontFamily: "Helvetica-Bold", color: COULEURS.gris, marginTop: 3 }}>
-            {infosService.libelle}
-          </Text>
-        ) : null}
         <View style={{ height: hauteurZone, flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
           {cachet ? (
             <ImagePdf src={cachet} style={{ maxHeight: HAUTEUR_VISUELS - 4, maxWidth: 130, objectFit: "contain" }} />
